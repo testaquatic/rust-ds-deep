@@ -1,5 +1,5 @@
 use petgraph::{
-    algo::{kosaraju_scc, scc, toposort},
+    algo::{kosaraju_scc, toposort},
     graph::DiGraph,
 };
 
