@@ -52,17 +52,44 @@ impl<T> LockFreeStack<T> {
         }
     }
 
-    // SAFETY: T: Send이면 스레드간 이동 안전
+    pub fn pop_unsafe(&self) -> Option<T> {
+        loop {
+            let old_head = self.head.load(atomic::Ordering::Acquire);
+            if old_head.is_null() {
+                return None;
+            }
+
+            let next = unsafe { (*old_head).next };
+
+            if self
+                .head
+                .compare_exchange(
+                    old_head,
+                    next,
+                    atomic::Ordering::AcqRel,
+                    atomic::Ordering::Relaxed,
+                )
+                .is_ok()
+            {
+                // 문제: 다른 스레드가 아직 old_head를 참조 중일 수 있음
+
+                let value = unsafe { Box::from_raw(old_head).value };
+                // use-after-fee 가능!
+                return Some(value);
+            }
+        }
+    }
 }
+
+/// SAFETY: T: Send이면 스레드간 이동 안전
+unsafe impl<T: Send> Send for LockFreeStack<T> {}
+unsafe impl<T: Send> Sync for LockFreeStack<T> {}
 
 impl<T> Default for LockFreeStack<T> {
     fn default() -> Self {
         Self::new()
     }
 }
-
-unsafe impl<T: Send> Send for LockFreeStack<T> {}
-unsafe impl<T: Send> Sync for LockFreeStack<T> {}
 
 fn main() {
     let stack = LockFreeStack::new();
