@@ -1,6 +1,6 @@
 use std::{
     sync::{Arc, Condvar, Mutex},
-    thread,
+    thread::{self, JoinHandle},
 };
 
 type Job = Box<dyn FnOnce() + Send + 'static>;
@@ -60,5 +60,5 @@ fn main() {
         wq_clone.push(Box::new(move || println!("작업 {} 실행", i)));
     }
 
-    handles.into_iter().for_each(|h| h.join().unwrap());
+    handles.into_iter().try_for_each(JoinHandle::join).unwrap();
 }
